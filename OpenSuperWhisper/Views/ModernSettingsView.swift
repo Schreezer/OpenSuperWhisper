@@ -487,6 +487,44 @@ struct ModernSettingsView: View {
                     }
                 }
             }
+
+            if viewModel.selectedSTTProvider == .groq || viewModel.enableSTTFallback {
+                SettingsSection(
+                    title: "Groq Configuration",
+                    description: "Groq Whisper cloud transcription settings",
+                    iconName: "key"
+                ) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        APIKeyField(
+                            title: "API Key",
+                            placeholder: "Enter your Groq API key (gsk_...)",
+                            helpText: "Get your API key from console.groq.com; stored securely in Keychain",
+                            apiKey: $viewModel.groqAPIKey,
+                            validationState: $viewModel.groqAPIKeyValidationState,
+                            onValidate: viewModel.validateGroqAPIKey
+                        )
+
+                        Divider()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Model")
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+
+                            Picker("Model", selection: $viewModel.groqModel) {
+                                ForEach(viewModel.availableGroqModels, id: \.self) { model in
+                                    Text(model).tag(model)
+                                }
+                            }
+                            .modernPickerStyle()
+
+                            Text("Note: 'whisper-large-v3' supports translation; 'turbo' is transcription-only")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
             
             SettingsSection(
                 title: "Local Processing",

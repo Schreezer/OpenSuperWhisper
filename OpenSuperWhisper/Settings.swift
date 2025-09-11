@@ -113,6 +113,25 @@ class SettingsViewModel: ObservableObject {
     }
     
     @Published var apiKeyValidationState: APIKeyValidationState = .unknown
+
+    // Groq settings
+    @Published var groqAPIKey: String = "" {
+        didSet {
+            var config = AppPreferences.shared.groqConfig
+            config.apiKey = groqAPIKey.isEmpty ? nil : groqAPIKey
+            AppPreferences.shared.groqConfig = config
+        }
+    }
+
+    @Published var groqModel: String {
+        didSet {
+            var config = AppPreferences.shared.groqConfig
+            config.model = groqModel
+            AppPreferences.shared.groqConfig = config
+        }
+    }
+
+    @Published var groqAPIKeyValidationState: APIKeyValidationState = .unknown
     
     enum APIKeyValidationState: Equatable {
         case unknown
@@ -220,6 +239,10 @@ class SettingsViewModel: ObservableObject {
         let mistralConfig = prefs.mistralVoxtralConfig
         self.mistralAPIKey = mistralConfig.apiKey ?? ""
         self.mistralModel = mistralConfig.model
+
+        let groqConfig = prefs.groqConfig
+        self.groqAPIKey = groqConfig.apiKey ?? ""
+        self.groqModel = groqConfig.model
         
         // Initialize text improvement settings
         let textImprovementConfig = prefs.textImprovementConfig
@@ -275,6 +298,35 @@ class SettingsViewModel: ObservableObject {
             }
         }
     }
+
+    func validateGroqAPIKey() {
+        guard !groqAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            groqAPIKeyValidationState = .invalid("API key cannot be empty")
+            return
+        }
+
+        groqAPIKeyValidationState = .validating
+
+        Task {
+            do {
+                let provider = try await STTProviderFactory.shared.getProvider(for: .groq)
+                let result = try await provider.validateConfiguration()
+
+                await MainActor.run {
+                    if result.isValid {
+                        self.groqAPIKeyValidationState = .valid
+                    } else {
+                        let errorMessage = result.errors.first?.localizedDescription ?? "Unknown validation error"
+                        self.groqAPIKeyValidationState = .invalid(errorMessage)
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self.groqAPIKeyValidationState = .invalid(error.localizedDescription)
+                }
+            }
+        }
+    }
     
     func validateTextImprovementAPIKey() {
         guard !textImprovementAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -303,6 +355,13 @@ class SettingsViewModel: ObservableObject {
     
     var availableMistralModels: [String] {
         return ["voxtral-mini-latest"]
+    }
+    
+    var availableGroqModels: [String] {
+        return [
+            "whisper-large-v3-turbo",
+            "whisper-large-v3"
+        ]
     }
     
 }
